@@ -1,0 +1,36 @@
+# Builds the Viewfinder Pro iOS .ipa online on macOS. Run from the Actions tab.
+name: Build iOS IPA
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode Project
+        run: xcodegen generate
+      - name: Build Unsigned iOS App
+        run: |
+          xcodebuild \
+            -project ViewfinderPro.xcodeproj \
+            -scheme ViewfinderPro \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r "build/Build/Products/Release-iphoneos/Viewfinder Pro.app" Payload/
+          zip -qry ViewfinderPro.ipa Payload
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ios-build-${{ github.run_id }}" ViewfinderPro.ipa --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Viewfinder Pro iOS IPA" --notes "Unsigned iOS/iPadOS build for AltStore / SideStore / Sideloadly"
